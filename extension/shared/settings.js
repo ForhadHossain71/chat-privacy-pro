@@ -5,6 +5,9 @@
     const KEY = "settings";
     const CATEGORIES = ["list", "messages", "media", "typing"];
     const SITE_KEYS = ["messenger", "instagram", "x", "telegram"];
+    const THEMES = ["winter", "spring", "summer", "monsoon", "autumn",
+        "ramadan", "eid", "hijri", "ashura", "mawlid", "christmas", "easter", "diwali", "holi", "durga", "vesak", "hanukkah", "lunar", "boishakh",
+        "newyear", "valentine", "language", "earth", "halloween", "independence", "victory"];
 
     const bool = (v) => typeof v === "boolean";
     const oneOf = (...list) => (v) => list.includes(v);
@@ -30,7 +33,8 @@
         idleSeconds: [0, oneOf(0, 30, 60, 300, 900)],
         theme: ["system", oneOf("system", "light", "dark")],
         lang: ["auto", oneOf("auto", "en", "bn")],
-        winter: ["auto", oneOf("auto", "on", "off")],
+        festive: ["auto", oneOf("auto", "off")],
+        themePreview: ["none", oneOf("none", ...THEMES)],
     };
 
     // Missing or damaged values fall back to the default, and defaults mask.
@@ -38,21 +42,26 @@
         const src = raw && typeof raw === "object" ? raw : {};
         const out = {};
         for (const [key, [fallback, ok]] of Object.entries(SCHEMA)) out[key] = ok(src[key]) ? src[key] : fallback;
+        // 1.0.0 had "winter": auto, on or off.
+        if (!("festive" in src) && src.winter === "off") out.festive = "off";
+        if (!("festive" in src) && src.winter === "on") out.themePreview = "winter";
         return out;
     }
 
     const load = async () => validate((await chrome.storage.local.get(KEY))[KEY]);
 
-    // Writes are queued so fast clicks never build on an old value.
+    // Each write reads the newest value first. The queue keeps one page in order; the
+    // lock does the same between popup, settings page and service worker.
+    const locked = (job) => (globalThis.navigator?.locks ? navigator.locks.request("cpp-settings", job) : job());
     let queue = Promise.resolve();
     function update(change) {
-        const job = queue.then(async () => {
+        const job = queue.then(() => locked(async () => {
             const current = await load();
             const patch = typeof change === "function" ? change(current) : change;
             const next = validate({ ...current, ...patch });
             await chrome.storage.local.set({ [KEY]: next });
             return next;
-        });
+        }));
         queue = job.catch(() => {});
         return job;
     }
@@ -63,6 +72,15 @@
         };
         chrome.storage.onChanged.addListener(listener);
         return () => chrome.storage.onChanged.removeListener(listener);
+    }
+
+    // Calls fn with the settings now and after every change. A change that arrives
+    // while the first read is still under way is newer, so that read is dropped.
+    function follow(fn, onError) {
+        let changed = false;
+        const stop = onChange((next) => { changed = true; fn(next); });
+        load().then((first) => { if (!changed) fn(first); }, (e) => { if (!changed) onError?.(e); });
+        return stop;
     }
 
     const isPaused = (s, now = Date.now()) => s.enabled && s.pausedUntil > now;
@@ -86,13 +104,6 @@
         };
     }
 
-    // Snow in the popup and settings page, by the season of the computer's time
-    // zone. No location permission or network request is needed.
-    const SOUTH = new RegExp("^(Australia|Antarctica)/|^America/(Argentina/|Buenos_Aires|Sao_Paulo|Santiago|Punta_Arenas|Coyhaique|Montevideo|Asuncion|La_Paz|Lima|Campo_Grande|Cuiaba)"
-        + "|^Africa/(Johannesburg|Maseru|Mbabane|Maputo|Harare|Gaborone|Windhoek|Lusaka)|^Indian/(Antananarivo|Mauritius|Reunion)|^Pacific/(Auckland|Chatham|Noumea|Norfolk)|^Atlantic/Stanley");
-    const isWinter = (s, date = new Date(), zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "") =>
-        s.winter === "on" || (s.winter === "auto" && (SOUTH.test(zone) ? [5, 6, 7] : [11, 0, 1]).includes(date.getMonth()));
-
     const actions = {
         toggleMasking: (s) => (s.enabled && !isPaused(s)
             ? { enabled: false, presentation: false, pausedUntil: 0 }
@@ -102,7 +113,8 @@
             : { presentation: true, enabled: true, pausedUntil: 0 }),
         toggleCover: (s) => ({ cover: !s.cover }),
         pause: (minutes) => () => ({ pausedUntil: Date.now() + minutes * 60000, presentation: false }),
+        resume: () => ({ pausedUntil: 0, enabled: true }),
     };
 
-    globalThis.CPPSettings = { KEY, CATEGORIES, SITE_KEYS, validate, load, update, onChange, isPaused, effective, isWinter, actions };
+    globalThis.CPPSettings = { KEY, CATEGORIES, SITE_KEYS, THEMES, validate, load, update, onChange, follow, isPaused, effective, actions };
 })();

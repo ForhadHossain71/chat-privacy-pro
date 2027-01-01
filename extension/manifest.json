@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
-  "name": "Chat Privacy Pro",
+  "name": "__MSG_name__",
+  "default_locale": "en",
   "short_name": "Chat Privacy",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "minimum_chrome_version": "111",
-  "description": "Blur your chats on Messenger, Instagram, X and Telegram on the web. Not affiliated with any of them.",
+  "description": "__MSG_description__",
   "author": "Forhad Hossain",
-  "homepage_url": "https://t.me/forhad71",
+  "homepage_url": "https://github.com/ForhadHossain71/chat-privacy-pro",
   "permissions": [
     "storage",
     "scripting"
@@ -41,19 +42,19 @@
       "suggested_key": {
         "default": "Alt+Shift+X"
       },
-      "description": "Turn masking on or off"
+      "description": "__MSG_sc_toggle__"
     },
     "toggle-presentation": {
       "suggested_key": {
         "default": "Alt+Shift+P"
       },
-      "description": "Turn Presentation Mode on or off"
+      "description": "__MSG_sc_present__"
     },
     "toggle-cover": {
       "suggested_key": {
         "default": "Alt+Shift+C"
       },
-      "description": "Cover or uncover the whole page now"
+      "description": "__MSG_sc_cover__"
     }
   },
   "options_ui": {
@@ -92,6 +93,7 @@
       "js": [
         "shared/settings.js",
         "content/sites.js",
+        "content/build-id.js",
         "content/shadow-css.js",
         "content/content.js"
       ]

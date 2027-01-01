@@ -1,6 +1,9 @@
 // Runs in the page itself. X draws its chats inside shadow roots, and nothing
-// else tells an extension when one is created. This only announces "a shadow
-// root was made here"; it reads and changes nothing.
+// else tells an extension when one is created. So this replaces one page function,
+// Element.prototype.attachShadow: it works as before, and then announces "a shadow
+// root was made here". It reads no page content.
+// A page can notice the replacement, or get round it with an untouched copy from
+// an iframe. Then only open shadow roots are found, when they are added.
 (() => {
     const real = Element.prototype.attachShadow;
     if (real.cppWatched) return;

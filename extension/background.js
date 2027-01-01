@@ -1,24 +1,48 @@
 // Needed for three things only: shortcuts, the toolbar badge, and starting
 // protection in tabs that were already open at install or update.
-importScripts("shared/settings.js");
+importScripts("shared/settings.js", "content/build-id.js");
 
 const { update, actions } = CPPSettings;
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
     if (reason !== "install" && reason !== "update") return;
     try { await update({}); } catch {}   // stores the defaults
-    const scripts = chrome.runtime.getManifest().content_scripts;
-    for (const tab of await chrome.tabs.query({ url: scripts[0].matches })) {
-        const target = { tabId: tab.id };
-        try {
-            for (const s of scripts) {
-                if (s.css) await chrome.scripting.insertCSS({ target, files: s.css });
-                await chrome.scripting.executeScript({ target, files: s.js, world: s.world || "ISOLATED" });
-            }
-        } catch {}   // sleeping or restricted tab: the popup asks for a reload
-    }
+    const tabs = await chrome.tabs.query({ url: chrome.runtime.getManifest().content_scripts[0].matches });
+    await Promise.all(tabs.map(async ({ id }) => {
+        if (await protect(id)) return;
+        await new Promise((r) => setTimeout(r, 1000));
+        await protect(id);   // still no: sleeping or restricted tab, the popup asks for a reload
+    }));
     if (reason === "install") chrome.tabs.create({ url: chrome.runtime.getURL("options.html#welcome") });
 });
+
+// Order: stylesheet first, script second. The new stylesheet does nothing until the
+// new script names it in data-cpp-v, and that same step switches the old one off. So
+// an already masked page goes from one to the other without a readable moment.
+async function protect(tabId) {
+    const target = { tabId };
+    let added = null;
+    try {
+        for (const s of chrome.runtime.getManifest().content_scripts) {
+            if (s.css && !(await hasStyles(target))) {
+                await chrome.scripting.insertCSS({ target, files: s.css });
+                added = s.css;
+            }
+            await chrome.scripting.executeScript({ target, files: s.js, world: s.world || "ISOLATED" });
+        }
+        return true;
+    } catch {
+        // The stylesheet hides a page until the script says it is ready. Without the
+        // script that would be for ever.
+        if (added) await chrome.scripting.removeCSS({ target, files: added }).catch(() => {});
+        return false;
+    }
+}
+// Chrome keeps old stylesheets after an update. Do not add the same one again.
+async function hasStyles(target) {
+    const [{ result }] = await chrome.scripting.executeScript({ target, args: [`--cpp-v-${CPPBuild}`], func: (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() === "1" });
+    return result;
+}
 
 chrome.commands.onCommand.addListener((command) => {
     const action = {
@@ -32,6 +56,7 @@ chrome.commands.onCommand.addListener((command) => {
 const BADGES = {
     active: ["ON", "#15803d"],
     limited: ["!", "#b45309"],
+    partial: ["!", "#b45309"],
     covered: ["●", "#4338ca"],
     paused: ["II", "#475569"],
     off: ["OFF", "#475569"],

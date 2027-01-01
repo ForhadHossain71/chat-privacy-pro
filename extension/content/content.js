@@ -4,8 +4,8 @@
 // never stored, logged or sent.
 (() => {
     if (globalThis.__cppRunning) return;
-    const { load, onChange, validate, effective, isPaused } = CPPSettings;
-    const { SITES, SKIP, TYPING, MEDIA, isWord, isGlyph, find } = CPPSites;
+    const { follow, validate, effective, isPaused } = CPPSettings;
+    const { SITES, SKIP, TYPING, MEDIA, isWord, isGlyph, isStamp, isProfileLink, find } = CPPSites;
     const siteKey = find(location);
     if (!siteKey) return;
     globalThis.__cppRunning = true;
@@ -40,6 +40,7 @@
         const on = eff.mode !== "off";
         return {
             "data-cpp-ready": "",
+            "data-cpp-v": CPPBuild,   // only this version's stylesheet applies
             "data-cpp-site": siteKey,
             "data-cpp-area": area || null,
             "data-cpp-mode": on ? eff.mode : null,
@@ -93,14 +94,14 @@
     // X draws its chats inside them. The page's stylesheets and observers do not
     // reach in, so each one gets its own copy of both.
     const roots = new Set();
-    const OBSERVE = { childList: true, subtree: true, characterData: true };
+    const OBSERVE = { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["data-cpp-t", "data-cpp-edge", "data-cpp-wall"] };
     let sheet = null;
     function dress(shadow) {
         if (!sheet) { sheet = new CSSStyleSheet(); sheet.replaceSync(CPPShadowCSS); }
         if (!shadow.adoptedStyleSheets.includes(sheet)) shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, sheet];
     }
     function enter(shadow) {
-        if (!shadow || roots.has(shadow)) return;
+        if (!(shadow instanceof ShadowRoot) || roots.has(shadow)) return;
         roots.add(shadow);
         dress(shadow);
         pageObserver.observe(shadow, OBSERVE);
@@ -114,6 +115,8 @@
         for (const r of roots) if (!r.host.isConnected) roots.delete(r);
         return [...roots];
     }
+    // The page can send this event too. It is only a hint where to look: whether
+    // there is a shadow root is asked from the browser, so a false one does nothing.
     listen(document, "cpp-shadow", (e) => {
         const el = e.composedPath()[0];
         if (!stopped && el instanceof HTMLElement) enter(shadowOf(el));
@@ -133,14 +136,24 @@
         const text = node.data.trim();
         if (!text || isGlyph(text)) return true;
         const el = node.parentElement;
+        if (el && site.BUBBLE && (isStamp(text) || isProfileLink(text, el)) && el.closest(site.LOG) && !el.closest(site.BUBBLE)) return true;
         if (!el || !(isWord(text) || (site.WORDS && el.matches(site.WORDS)))) return false;
         return !el.closest(site.PRIVATE);
     }
+    // What we wrote, so that a mark the page removes or changes can be put back.
+    const marks = new WeakMap(), edges = new WeakMap();
     function markOne(el) {
-        const value = kind(el);
-        if (el.getAttribute("data-cpp-t") === value) return;
-        el.setAttribute("data-cpp-t", value);
+        const value = kind(el), same = el.getAttribute("data-cpp-t") === value;
+        if (same && marks.get(el) === value) return;
+        marks.set(el, value);
+        if (!same) el.setAttribute("data-cpp-t", value);
         fresh.push(el);
+    }
+    // Our own writes arrive here as well. They already are as wanted, so this ends.
+    function repair(el, name) {
+        const wanted = name === "data-cpp-wall" ? (walls.has(el) ? "" : null) : (name === "data-cpp-t" ? marks : edges).get(el) ?? null;
+        if (el.getAttribute(name) === wanted) return;
+        if (wanted === null) el.removeAttribute(name); else el.setAttribute(name, wanted);
     }
     // An element with "display: contents" has no box, so no filter can cover it.
     // Telegram puts message text in such elements: mask the nearest real box.
@@ -160,6 +173,15 @@
         const wall = inLog?.closest(site.LOG).parentElement?.closest('[style*="background-image"]');
         if (wall && !walls.has(wall)) { walls.add(wall); wall.setAttribute("data-cpp-wall", ""); }
     }
+    // What the blur is cut to. Text that flows over several lines has no single
+    // box: cutting it would leave only its first line. Without any edge (no box)
+    // the mark does not count as covering what is inside it.
+    function edgeOf(el) {
+        const { display, borderRadius } = getComputedStyle(el);
+        if (!display || display === "contents" || display === "none") return "";
+        if (display === "inline") return "line";
+        return /^(0px)?$/.test(borderRadius) ? "box" : "round";
+    }
     function settle() {
         const marked = fresh;
         fresh = [];
@@ -167,6 +189,13 @@
         const boxes = marked.filter((el) => el.isConnected && boxless(el)).map(boxOf);
         boxes.forEach(markOne);
         fresh = [];
+        // All reading before all writing, so styles are still computed only once.
+        const found = [...marked, ...boxes].map((el) => [el, edgeOf(el)]);
+        for (const [el, edge] of found) {
+            if (!edge) { edges.delete(el); if (el.hasAttribute("data-cpp-edge")) el.removeAttribute("data-cpp-edge"); continue; }
+            edges.set(el, edge);
+            if (el.getAttribute("data-cpp-edge") !== edge) el.setAttribute("data-cpp-edge", edge);
+        }
     }
     function markTree(start) {
         if (start.nodeType === Node.TEXT_NODE) {
@@ -204,8 +233,10 @@
     const pageObserver = new MutationObserver((records) => {
         if (stopped) return;
         for (const r of roots) dress(r);   // in case the page replaced its list
+        for (const r of records) if (r.type === "attributes") repair(r.target, r.attributeName);
         if (!detectArea() && eff.mode !== "off") {
             for (const r of records) {
+                if (r.type === "attributes") continue;
                 if (r.type === "characterData") mark(r.target);
                 else r.addedNodes.forEach(mark);
             }
@@ -240,7 +271,7 @@
     }
     const masksHere = () => eff.mode !== "off" && area !== "login";
     listen(window, "keydown", (e) => {
-        if (e.key === "Alt" && !e.ctrlKey && masksHere() && eff.peek !== "never") { setHold(true); e.preventDefault(); }
+        if (e.key === "Alt" && !e.ctrlKey && masksHere() && eff.peek === "hold") { setHold(true); e.preventDefault(); }
         else if (holding && e.key !== "Tab") setHold(false);
     }, true);
     listen(window, "keyup", (e) => {
@@ -274,32 +305,62 @@
     listen(window, "popstate", moved);
 
     // ---- Live check -------------------------------------------------------
-    // Asks the browser which visible items really carry the mask. Counts only.
-    // --cpp-m is inherited, like the effect of the mask itself.
-    const isMasked = (el) => getComputedStyle(el).getPropertyValue("--cpp-m").trim() === "1";
+    // Asks the browser which visible items are really hidden. Counts only.
+    const MAX_ITEMS = 1000, MAX_TEXTS = 8000;
+    const hides = (s) => parseFloat(/blur\(([\d.]+)px/.exec(s.filter)?.[1] ?? 0) >= 3 || s.filter.includes("brightness(0)") || s.visibility === "hidden" || s.opacity === "0";
+    // Our marker alone proves nothing: the page may have overridden the blur. The
+    // effect itself must be there, on the item or on something around it.
+    function isMasked(el, known) {
+        if (getComputedStyle(el).getPropertyValue("--cpp-m").trim() !== "1") return false;
+        const path = [];
+        let hidden = false;
+        for (let n = el; n && !hidden; n = n.parentElement || n.getRootNode().host) {
+            if (known.has(n)) { hidden = known.get(n); break; }
+            path.push(n);
+            hidden = hides(getComputedStyle(n));
+        }
+        path.forEach((n) => known.set(n, hidden));
+        return hidden;
+    }
+    // Something the user is looking at on purpose is not a leak.
+    function isPeeked(el) {
+        const states = holding ? [":hover", ":focus-within"] : ["hover", "delay"].includes(eff.peek) ? [":hover"] : [];
+        return states.some((s) => el.matches(s) || el.closest(`[data-cpp-t]${s}, :is(${site.ITEM})${s}`));
+    }
     const onScreen = (el) => {
         const r = el.getBoundingClientRect();
         return r.width > 1 && r.height > 1 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && el.checkVisibility({ visibilityProperty: true });
     };
     const ALL_MEDIA = MEDIA.join(", ");
     function measure() {
-        const result = { items: 0, masked: 0 };
-        const count = (el) => { if (!onScreen(el)) return; result.items++; if (isMasked(el)) result.masked++; };
+        const result = { items: 0, masked: 0, partial: false };
+        const seen = new Set(), known = new Map();
+        const count = (el) => {
+            if (result.partial || seen.has(el) || !onScreen(el)) return;
+            if (result.items >= MAX_ITEMS) { result.partial = true; return; }
+            seen.add(el);
+            if (isMasked(el, known)) { result.items++; result.masked++; }
+            else if (!isPeeked(el)) result.items++;
+        };
+        let texts = 0;
         const has = (c) => eff.categories.includes(c);
         const all = [document.body, ...liveRoots()].filter(Boolean);
-        const places = area === "chat" ? all : site.WIDGET ? all.flatMap((p) => [...p.querySelectorAll(site.WIDGET)]).filter((e) => !e.parentElement?.closest(site.WIDGET)).slice(0, 40) : [];
+        const places = area === "chat" ? all : site.WIDGET ? all.flatMap((p) => [...p.querySelectorAll(site.WIDGET)]).filter((e) => !e.parentElement?.closest(site.WIDGET)) : [];
+        const within = (place, selector) => [...(place.matches?.(selector) ? [place] : []), ...place.querySelectorAll(selector)];
         for (const place of places) {
             if (has("list") || has("messages")) {
                 const walker = document.createTreeWalker(place, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (n) => {
                     if (n.nodeType === Node.TEXT_NODE) return isPlain(n) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
                     return n.matches(IGNORE) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
                 });
-                for (let seen = 0; seen < 1500 && result.items < 300 && walker.nextNode(); seen++) {
+                while (!result.partial && walker.nextNode()) {
+                    if (++texts > MAX_TEXTS) { result.partial = true; break; }
                     const el = walker.currentNode.parentElement;
                     if (el && kind(el).split(" ").some(has)) count(boxOf(el));
                 }
             }
-            if (has("media")) [...place.querySelectorAll(ALL_MEDIA)].slice(0, 300).forEach(count);
+            if (has("media")) within(place, ALL_MEDIA).forEach(count);
+            if (has("typing")) within(place, TYPING).forEach(count);
         }
         return result;
     }
@@ -313,8 +374,9 @@
         if (eff.mode === "off") return as("off");
         if (area === "login") return as("login");
         base.coverage = measure();
-        const { items, masked } = base.coverage;
+        const { items, masked, partial } = base.coverage;
         if (masked < items) return as("limited");
+        if (partial) return as("partial");
         if (area === "other") return as("notChat");
         return as(items ? "active" : "waiting");
     }
@@ -328,7 +390,7 @@
         checkAt = at;
         checkTimer = setTimeout(() => {
             checkTimer = 0;
-            if (!alive()) return shutdown();
+            if (!alive()) return;   // see "Lifecycle"
             if (document.hidden && !mustCheck) return;   // background tab: skip page noise, not setting changes
             mustCheck = false;
             const s = status(), key = s.state + s.presentation;
@@ -344,48 +406,65 @@
     });
 
     // ---- Lifecycle ----------------------------------------------------------
-    // After an extension update a fresh copy takes over; masks stay on meanwhile.
-    function shutdown() {
+    // While the extension runs, nothing stops this copy. After an update or removal
+    // Chrome cuts it off (runtime.id is gone), which a page can neither cause nor
+    // fake. Messages cannot reach a copy in that state, so a fresh copy announces
+    // itself with an event, and the event is ignored unless Chrome has cut us off.
+    function shutdown(replaced) {
         if (stopped) return;
         stopped = true;
         [pageObserver, flagObserver, titleObserver].forEach((o) => o.disconnect());
         cleanups.forEach((fn) => fn());
         [checkTimer, pauseTimer, idleTimer].forEach(clearTimeout);
+        clearInterval(heart);
+        if (realTitle && document.title === shownTitle) document.title = realTitle;
+        const all = [document, ...liveRoots()];
+        for (const r of roots) r.adoptedStyleSheets = r.adoptedStyleSheets.filter((s) => s !== sheet);
+        if (replaced) return;   // the masks now belong to the fresh copy
+        for (const name of ["data-cpp-t", "data-cpp-edge", "data-cpp-wall"]) for (const r of all) r.querySelectorAll(`[${name}]`).forEach((el) => el.removeAttribute(name));
+        // "ready" stays: Chrome leaves mask.css in the page, which hides a page without it.
+        for (const name of Object.keys(flags())) if (name !== "data-cpp-ready") root.removeAttribute(name);
+        root.style.removeProperty("--cpp-blur");
     }
-    document.dispatchEvent(new CustomEvent("cpp-takeover"));
-    listen(document, "cpp-takeover", shutdown);
+    // Removed or turned off: wait for a fresh copy first, so an update never uncovers.
+    const heart = setInterval(() => {
+        if (alive()) return;
+        clearInterval(heart);
+        setTimeout(() => shutdown(false), 6000);
+    }, 2000);
 
     // Marking starts now, before settings arrive; the page is still hidden.
     detectArea();
     markAll();
+    document.dispatchEvent(new CustomEvent("cpp-takeover"));   // an older copy gives back the tab title and stops
+    hideTitle();
+    listen(document, "cpp-takeover", () => { if (!alive()) shutdown(true); });
+    flagObserver.observe(root, { attributes: true, attributeFilter: [...Object.keys(flags()), "style"] });
     pageObserver.observe(root, OBSERVE);
     document.querySelectorAll("*").forEach((el) => enter(el.shadowRoot));   // a tab that was already open
 
-    function start(loaded) {
-        if (loaded) settings = loaded;
+    let started = false;
+    function start() {
+        started = true;
         apply();
         resetIdle();
-        flagObserver.observe(root, { attributes: true, attributeFilter: Object.keys(flags()) });
         const watchTitle = () => {
             if (!document.head) return;
             titleObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
             hideTitle();
         };
         if (document.head) watchTitle(); else listen(document, "DOMContentLoaded", watchTitle, { once: true });
-        cleanups.push(onChange((next) => {
-            settings = next;
-            storageError = false;
-            if (!settings.awayOnBlur && !settings.idleSeconds) away = false;
-            apply();
-            resetIdle();
-        }));
     }
 
-    const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 1500));
-    const loading = load();
-    Promise.race([loading, timeout]).then(start, () => {
-        storageError = true;
-        start(null);
-        loading.then((s) => { settings = s; storageError = false; apply(); }, () => {});
-    });
+    const failed = () => { if (!started && !stopped) { storageError = true; start(); } };
+    cleanups.push(follow((next) => {
+        if (stopped) return;
+        settings = next;
+        storageError = false;
+        if (!settings.awayOnBlur && !settings.idleSeconds) away = false;
+        if (!started) return start();
+        apply();
+        resetIdle();
+    }, failed));
+    setTimeout(failed, 1500);
 })();

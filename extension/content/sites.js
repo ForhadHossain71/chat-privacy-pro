@@ -36,6 +36,8 @@
             LIST: '[data-pagelet^="IGDInbox"], a[href^="/direct/t/"]:has(img)',
             CHAT: '[data-pagelet^="IGDMessagesList"]',
             LOG: '[data-pagelet^="IGDMessagesList"]',
+            // Messages are articles. The date lines and "View profile" above them are not.
+            BUBBLE: '[role="article"], [role="group"], [role="presentation"], [role="row"], [role="listitem"]',
             WIDGET: '[data-pagelet^="IGD"], [role="log"], a[href^="/direct/t/"]',
             ITEM: '[role="row"], [role="listitem"], [role="button"], a[href^="/direct/t/"]',
             UI: 'abbr, time',
@@ -84,15 +86,19 @@
 
     // The sites' own words, in English and Bangla. Only an exact match outside a
     // chat row or message stays visible; anything else is masked.
-    const WORDS = new Set(`Messenger|Chats|Chat|Messages|Message|Message...|Message…|Aa|Search|Search Messenger|Inbox|All|Unread|Groups|Communities|Requests|Message requests|Archived chats|Marketplace|Restricted accounts|No chats selected|No chat selected|Select a chat|New message|New chat|More|To:|Create new|Your messages|Send message|Send private photos and messages to a friend or group.|Send a message to start a chat.|Primary|General|Telegram|Archived Chats|Saved Messages|Settings|Chat info|Customize chat|Customise chat|Chat members|Media and files|Media & files|Media, files and links|Files|Links|Media|Members|Privacy & support|Privacy and support|Details|Mute|Unmute|Mute notifications|Mute messages|Profile|End-to-end encrypted|Block|Report|Delete chat|Leave group|Add people|Reply|Forward|Copy|Edit|Delete|Pin|Cancel|Send|Save|Done|Back|Close|Next|Start Conversation|Empty inbox|Message someone|Group|Notes|Your note|See all in Messenger|See All in Messenger|Help|Home|Explore|Notifications|Friends|Reels|Video|Watch|Gaming|Menu|Account|Your profile|Skip to main content|Skip to messages|Skip to compose
+    const WORDS = new Set(`Messenger|Chats|Chat|Messages|Message|Message...|Message…|Aa|Search|Search Messenger|Inbox|All|Unread|Groups|Communities|Requests|Message requests|Archived chats|Marketplace|Restricted accounts|No chats selected|No chat selected|Select a chat|New message|New chat|More|To:|Create new|Your messages|Send message|Send private photos and messages to a friend or group.|Send a message to start a chat.|Primary|General|Telegram|Archived Chats|Saved Messages|Settings|Chat info|Customize chat|Customise chat|Chat members|Media and files|Media & files|Media, files and links|Files|Links|Media|Members|Privacy & support|Privacy and support|Details|Mute|Unmute|Mute notifications|Mute messages|Profile|End-to-end encrypted|Block|Report|Delete chat|Leave group|Add people|Reply|Forward|Copy|Edit|Delete|Pin|Cancel|Send|Save|Done|Back|Close|Next|Start Conversation|Empty inbox|Message someone|Create a group|Name, handle, or number|Group|Notes|Your note|See all in Messenger|See All in Messenger|Help|Home|Explore|Notifications|Friends|Reels|Video|Watch|Gaming|Menu|Account|Your profile|Skip to main content|Skip to messages|Skip to compose
 চ্যাট|চ্যাটগুলি|মেসেজ|মেসেজগুলি|খুঁজুন|সার্চ করুন|সব|অপঠিত|গ্রুপ|কমিউনিটি|অনুরোধ|মেসেজ রিকোয়েস্ট|নতুন মেসেজ|আপনার মেসেজ|মেসেজ পাঠান|সেটিংস|মিডিয়া|ফাইল|লিঙ্ক|সদস্য|উত্তর দিন|বাতিল করুন|পাঠান|সেভ করুন|মুছুন`.split(/[|\n]/));
     // "Requests (2)" and "Requests 2" are fine too.
     const isWord = (text) => WORDS.has(text) || WORDS.has(text.replace(/\s*\(?\d+\)?$/, ""));
     // Icon font characters and separators, never letters or numbers.
     const isGlyph = (text) => /^[\uE000-\uF8FF\u200B-\u200F\u2060\uFEFF·•|\s]+$/.test(text);
 
+    // A full date with a time, and nothing else: "12/31/2026, 10:42".
+    const isStamp = (text) => /^\d{1,2}\/\d{1,2}\/\d{2,4}, \d{1,2}:\d{2}(\s?[AP]M)?$/.test(text);
+    const isProfileLink = (text, el) => /^(View profile|প্রোফাইল দেখুন)$/i.test(text) && el.matches('a[role="link"]');
+
     globalThis.CPPSites = {
-        SITES, TYPING, isWord, isGlyph,
+        SITES, TYPING, isWord, isGlyph, isStamp, isProfileLink,
         SKIP: `script, style, noscript, template, title, ${SAFE}, ${MENU}, [role="tab"]:not(:has(img, image))`,
         // No :has() here or in WIDGET and ITEM: in the stylesheet it made every new
         // message in a long chat take 400 ms. Sprite icons are not private.

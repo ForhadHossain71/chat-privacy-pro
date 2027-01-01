@@ -31,7 +31,9 @@ jobs:
       - name: Package extension
         run: |
           ZIP="chat-privacy-pro-${GITHUB_REF_NAME}.zip"
-          (cd extension && zip -r "$GITHUB_WORKSPACE/$ZIP" .)
+          cp -r extension package
+          cp README.md PRIVACY.md package/
+          (cd package && zip -r "$GITHUB_WORKSPACE/$ZIP" .)   # manifest.json stays at the top
           echo "ZIP=$ZIP" >> "$GITHUB_ENV"
 
       - name: Publish GitHub release

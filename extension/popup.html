@@ -88,15 +88,15 @@
         .row { padding: 9px 12px; }
         .footer { margin-top: 8px; }
 
-        /* Short, one-time motion. Winter snow falls behind the status text. */
+        /* Short, one-time motion. Themes play beside the shield and fade before the text. */
         .wrap > * { animation: rise 0.28s ease-out backwards; }
         .wrap > :nth-child(2) { animation-delay: 0.04s; }
         .wrap > :nth-child(3) { animation-delay: 0.08s; }
         .wrap > :nth-child(4) { animation-delay: 0.12s; }
         .wrap > :nth-child(n+5) { animation-delay: 0.16s; }
         .hero { position: relative; }
-        .hero > :not(.snow) { position: relative; z-index: 1; }
-        .hero > .snow { --fall: 280px; }
+        .hero > :not(.season) { position: relative; z-index: 1; }
+        .hero > .season { --fall: 90px; height: 68px; bottom: auto; mask-image: linear-gradient(#000 48px, transparent 66px); -webkit-mask-image: linear-gradient(#000 48px, transparent 66px); }
         .orb::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; }
         .hero[data-tone="ok"] .orb::after { animation: ring 1.3s ease-out 2; }
         .hero[data-tone="ok"] .check { stroke-dasharray: 12; animation: draw 0.45s 0.15s ease-out backwards; }
@@ -116,7 +116,8 @@
                 <img class="logo" src="icons/icon128.png" alt="">
                 <div>
                     <div class="brand-name">Chat Privacy<span class="badge">PRO</span></div>
-                    <div class="brand-sub" data-t="tagline"></div>
+                    <div class="brand-sub" id="tagline" data-t="tagline"></div>
+                    <div class="brand-sub greeting" id="greeting" hidden></div>
                 </div>
             </div>
             <div class="actions">
@@ -175,6 +176,7 @@
     <script src="shared/settings.js"></script>
     <script src="content/sites.js"></script>
     <script src="shared/strings.js"></script>
+    <script src="shared/seasons.js"></script>
     <script src="shared/ui.js"></script>
     <script src="popup.js"></script>
 </body>

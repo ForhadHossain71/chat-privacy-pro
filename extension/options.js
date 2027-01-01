@@ -1,5 +1,5 @@
-const { CATEGORIES, SITE_KEYS, load, onChange, isWinter, validate } = CPPSettings;
-const { $, t, icon, translate, save, toast, snow } = CPPUI;
+const { CATEGORIES, SITE_KEYS, THEMES, follow, validate } = CPPSettings;
+const { $, t, icon, translate, save, toast, celebrate } = CPPUI;
 
 let settings = validate({});
 
@@ -45,14 +45,15 @@ $("sections").innerHTML =
     section("sec_shortcuts",
         [["toggle-masking", "sc_toggle"], ["toggle-presentation", "sc_present"], ["toggle-cover", "sc_cover"]]
             .map(([id, label]) => row({ id, iconName: "key", label, desc: null, control: `<kbd id="${id}"></kbd>` })).join("") +
-        `<div class="foot-row"><button type="button" class="small-btn" id="shortcutsBtn" data-t="changeShortcuts"></button></div>`) +
+        `<div class="foot-row"><button type="button" class="small-btn" id="shortcutsBtn" data-t="changeShortcuts"></button><p class="row-desc"><span data-t="shortcutsHelp"></span> <kbd>chrome://extensions/shortcuts</kbd></p></div>`) +
     section("sec_app",
         select("theme", ["system", "light", "dark"], "theme", { iconName: "sun", desc: null }) +
         row({
             id: "lang", iconName: "globe", desc: null,
             control: `<select id="lang" ${named("lang", false)}><option value="auto" data-t="lang_auto"></option><option value="en" lang="en">English</option><option value="bn" lang="bn">বাংলা</option></select>`,
         }) +
-        select("winter", ["auto", "on", "off"], "winter", { iconName: "snow" }) +
+        select("festive", ["auto", "off"], "festive", { iconName: "snow" }) +
+        select("themePreview", ["none", ...THEMES], "th", { iconName: "eye" }) +
         `<div class="foot-row"><button type="button" class="small-btn" id="resetBtn" data-t="reset"></button></div>`);
 
 $("version").textContent = chrome.runtime.getManifest().version;
@@ -62,7 +63,9 @@ let commands = [];
 function draw() {
     CPPTheme.set(settings.theme);
     translate(settings.lang);
-    snow(document.body, isWinter(settings), 46);
+    celebrate(settings, document.body, 32, $("greeting"));
+    $("themePreview").disabled = settings.festive === "off";
+    $("row-themePreview").classList.toggle("disabled", settings.festive === "off");
     const full = settings.mode === "full" || settings.presentation;
     $("everything").checked = full;
     $("everything").disabled = settings.presentation;
@@ -74,32 +77,32 @@ function draw() {
         $(`row-${c}`).classList.toggle("disabled", full);
     }
     for (const k of ["enabled", "presentation", "hideTitle", "awayOnBlur", "wholeSite", ...SITE_KEYS]) $(k).checked = settings[k];
-    for (const k of ["peek", "idleSeconds", "theme", "lang", "winter", "strength"]) $(k).value = String(settings[k]);
+    for (const k of ["peek", "idleSeconds", "theme", "lang", "festive", "themePreview", "strength"]) $(k).value = String(settings[k]);
     $("demo").classList.toggle("masked", settings.enabled);
-    $("demo").dataset.peek = settings.presentation ? "hold" : settings.peek;
+    $("demo").dataset.peek = settings.presentation && settings.peek !== "never" ? "hold" : settings.peek;
     $("demo").style.setProperty("--demo-blur", `${settings.strength}px`);
     for (const c of commands) if ($(c.name)) $(c.name).textContent = c.shortcut || t("notSet");
 }
 
 const change = async (patch, message = "saved") => {
     const next = await save(patch, draw);
-    if (next) { settings = next; draw(); toast(message); }
+    if (next) toast(message);   // the change itself comes back through follow()
 };
 
 for (const k of [...CATEGORIES, ...SITE_KEYS, "wholeSite", "hideTitle", "awayOnBlur"]) $(k).addEventListener("change", (e) => change({ [k]: e.target.checked }));
 $("enabled").addEventListener("change", (e) => change(e.target.checked ? { enabled: true, pausedUntil: 0 } : { enabled: false, presentation: false }));
 $("presentation").addEventListener("change", (e) => change(e.target.checked ? { presentation: true, enabled: true, pausedUntil: 0 } : { presentation: false }));
 $("everything").addEventListener("change", (e) => change({ mode: e.target.checked ? "full" : "custom" }));
-for (const k of ["peek", "theme", "lang", "winter"]) $(k).addEventListener("change", (e) => change({ [k]: e.target.value }));
+for (const k of ["peek", "theme", "lang", "festive", "themePreview"]) $(k).addEventListener("change", (e) => change({ [k]: e.target.value }));
 $("idleSeconds").addEventListener("change", (e) => change({ idleSeconds: Number(e.target.value) }));
 $("strength").addEventListener("input", (e) => $("demo").style.setProperty("--demo-blur", `${e.target.value}px`));
 $("strength").addEventListener("change", (e) => change({ strength: Number(e.target.value) }));
-$("resetBtn").addEventListener("click", () => change(() => validate({}), "resetDone"));
+$("resetBtn").addEventListener("click", () => { $("resetDialog").returnValue = ""; $("resetDialog").showModal(); });
+$("resetDialog").addEventListener("close", () => { if ($("resetDialog").returnValue === "yes") change(() => validate({}), "resetDone"); });
 $("shortcutsBtn").addEventListener("click", () => chrome.tabs.create({ url: "chrome://extensions/shortcuts" }));
 
 const readShortcuts = async () => { commands = await chrome.commands.getAll(); draw(); };
 window.addEventListener("focus", readShortcuts);
-onChange((next) => { settings = next; draw(); });
 draw();
-load().then((s) => { settings = s; draw(); }, () => toast("s_storage", true));
+follow((next) => { settings = next; draw(); }, () => toast("s_storage", true));
 readShortcuts();

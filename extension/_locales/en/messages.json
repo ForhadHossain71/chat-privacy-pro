@@ -1,0 +1,17 @@
+{
+  "name": {
+    "message": "Chat Privacy Pro"
+  },
+  "description": {
+    "message": "Blur your chats on Messenger, Instagram, X and Telegram on the web. Not affiliated with any of them."
+  },
+  "sc_toggle": {
+    "message": "Turn masking on or off"
+  },
+  "sc_present": {
+    "message": "Turn Presentation Mode on or off"
+  },
+  "sc_cover": {
+    "message": "Cover or uncover the whole page now"
+  }
+}

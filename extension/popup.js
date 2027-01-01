@@ -1,5 +1,5 @@
-const { CATEGORIES, SITE_KEYS, load, onChange, isPaused, isWinter, actions, validate } = CPPSettings;
-const { $, t, icon, translate, save, snow } = CPPUI;
+const { CATEGORIES, SITE_KEYS, follow, isPaused, actions, validate } = CPPSettings;
+const { $, t, icon, translate, save, celebrate } = CPPUI;
 const { SITES, find } = CPPSites;
 
 let settings = validate({});
@@ -20,9 +20,14 @@ let requestNo = 0;
 async function askPage() {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     tabId = tab?.id ?? null;
-    // Without site access Chrome hides the address, so ask about access first.
-    const allowed = await chrome.permissions.contains({ origins: SITE_KEYS.map((k) => `${new URL(SITES[k].home).origin}/*`) });
-    if (!tab?.url || !/^https:/.test(tab.url) || !find(new URL(tab.url))) return { state: allowed ? "elsewhere" : "noAccess" };
+    if (!tab?.url) {
+        // Chrome hides the address of a site this extension may not read. So it is
+        // either some other page, or one of our sites without access.
+        const access = await Promise.all(SITE_KEYS.map((k) => chrome.permissions.contains({ origins: [`${new URL(SITES[k].home).origin}/*`] })));
+        const missing = SITE_KEYS.filter((_, i) => !access[i]);
+        return missing.length ? { state: "noAccess", missing } : { state: "elsewhere" };
+    }
+    if (!/^https:/.test(tab.url) || !find(new URL(tab.url))) return { state: "elsewhere" };
     const requestId = ++requestNo;
     const late = new Promise((resolve) => setTimeout(resolve, 1200, null));
     const reply = await Promise.race([
@@ -31,22 +36,32 @@ async function askPage() {
     const current = reply?.requestId === requestId && reply.version === chrome.runtime.getManifest().version;
     return current ? reply : { state: "reload" };
 }
+let refreshNo = 0;
 async function refresh() {
-    try { page = await askPage(); } catch { page = { state: "reload" }; }
+    const mine = ++refreshNo;
+    let answer;
+    try { answer = await askPage(); } catch { answer = { state: "reload" }; }
+    if (mine !== refreshNo) return;   // a newer question is on its way
+    page = answer;
     drawStatus();
 }
 
-const TONES = { active: "ok", covered: "ok", limited: "warn", reload: "warn", noAccess: "warn" };
+const TONES = { active: "ok", covered: "ok", limited: "warn", partial: "warn", reload: "warn", noAccess: "warn" };
 function drawStatus() {
     const { state } = page;
     let title = t(`s_${state}`), sub = t(`s_${state}Sub`);
-    if (state === "active" || state === "limited") {
+    if (["active", "limited", "partial"].includes(state)) {
         const { items, masked } = page.coverage;
         sub = t(`s_${state}Sub`, { m: masked, n: items });
         if (state === "active" && page.presentation) title = t("s_present");
     }
     if (state === "paused") sub = t("s_pausedSub", { t: new Date(page.pausedUntil).toLocaleTimeString(CPPUI.lang(), { hour: "numeric", minute: "2-digit" }) });
     if (state === "siteOff") title = t("s_siteOff", { s: SITES[page.site].title });
+    if (state === "noAccess") {
+        const s = page.missing.map((k) => SITES[k].title).join(", ");
+        title = t("s_noAccess", { s });
+        sub = t("s_noAccessSub", { s });
+    }
     if (page.storageError) sub = t("s_storage");
     $("hero").dataset.tone = TONES[state] || "none";
     $("hero").dataset.state = state;
@@ -54,7 +69,7 @@ function drawStatus() {
     if ($("statusTitle").textContent !== title) $("statusTitle").textContent = title;
     if ($("statusSub").textContent !== sub) $("statusSub").textContent = sub;
 
-    const fix = { reload: "reload", siteOff: "siteOn" }[state];
+    const fix = { reload: "reload", siteOff: "siteOn", noAccess: "openAccess" }[state];
     $("fixBtn").hidden = !fix;
     $("openSites").hidden = state !== "elsewhere";
     $("mainBtn").hidden = !!fix || state === "elsewhere";
@@ -64,41 +79,43 @@ function drawStatus() {
 function draw() {
     CPPTheme.set(settings.theme);
     translate(settings.lang);
-    snow($("hero"), isWinter(settings), 22);
-    const on = settings.enabled && !isPaused(settings);
+    celebrate(settings, $("hero"), 14, $("greeting"));
+    $("tagline").hidden = !$("greeting").hidden;
+    const paused = isPaused(settings), on = settings.enabled && !paused;
     const full = settings.mode === "full" || settings.presentation;
     $("mainBtn").textContent = t(on ? "turnOff" : "turnOn");
     $("mainBtn").classList.toggle("off", on);
-    $("pauseBtn").textContent = t("pause");
-    $("pauseBtn").disabled = !on;
-    $("pauseBtn").style.opacity = on ? "" : "0.55";
+    $("pauseBtn").textContent = t(paused ? "resume" : "pause");
+    $("pauseBtn").disabled = !on && !paused;
+    $("pauseBtn").style.opacity = on || paused ? "" : "0.55";
     $("coverBtn").innerHTML = icon(settings.cover ? "eye" : "eyeOff");
     $("coverBtn").append(t(settings.cover ? "uncover" : "coverNow"));
     $("modeFull").setAttribute("aria-pressed", String(full));
     $("modeCustom").setAttribute("aria-pressed", String(!full));
-    $("modeCustom").disabled = settings.presentation;
+    $("modeFull").disabled = $("modeCustom").disabled = settings.presentation;   // it masks everything anyway
     $("presentation").checked = settings.presentation && on;
+    // "On" only when it masks right now. A choice that is kept for later is "Chosen".
+    const word = (chosen, masking) => t(!chosen ? "off" : masking ? "on" : "chosen");
     for (const c of CATEGORIES) {
         const chip = $(`chip-${c}`), active = full || settings[c];
         chip.setAttribute("aria-pressed", String(active));
         chip.disabled = full;
-        chip.querySelector(".chip-state").textContent = t(active ? "on" : "off");
+        chip.querySelector(".chip-state").textContent = word(active, on);
     }
     for (const k of SITE_KEYS) {
         $(`site-${k}`).setAttribute("aria-pressed", String(settings[k]));
-        $(`site-${k}`).querySelector(".chip-state").textContent = t(settings[k] ? "on" : "off");
+        $(`site-${k}`).querySelector(".chip-state").textContent = word(settings[k], on);
     }
     drawStatus();
 }
 
 const change = async (patch) => {
-    const next = await save(patch, draw);
-    if (next) { settings = next; draw(); }
+    await save(patch, draw);   // a saved change comes back through follow()
     setTimeout(refresh, 120);
 };
 
 $("mainBtn").addEventListener("click", () => change(actions.toggleMasking));
-$("pauseBtn").addEventListener("click", () => change(actions.pause(10)));
+$("pauseBtn").addEventListener("click", () => change(isPaused(settings) ? actions.resume : actions.pause(10)));
 $("coverBtn").addEventListener("click", () => change(actions.toggleCover));
 $("presentation").addEventListener("change", () => change(actions.togglePresentation));
 $("modeFull").addEventListener("click", () => change({ mode: "full" }));
@@ -107,6 +124,7 @@ $("themeBtn").addEventListener("click", () => change({ theme: document.documentE
 $("openSettings").addEventListener("click", () => chrome.runtime.openOptionsPage());
 $("fixBtn").addEventListener("click", async () => {
     if (page.state === "reload") { await chrome.tabs.reload(tabId); setTimeout(refresh, 1500); }
+    else if (page.state === "noAccess") chrome.tabs.create({ url: `chrome://extensions/?id=${chrome.runtime.id}` });
     else change({ [page.site]: true });
 });
 for (const k of SITE_KEYS) {
@@ -115,8 +133,7 @@ for (const k of SITE_KEYS) {
 }
 for (const c of CATEGORIES) $(`chip-${c}`).addEventListener("click", () => change((s) => ({ [c]: !s[c] })));
 
-onChange((next) => { settings = next; draw(); });
 draw();
-load().then((s) => { settings = s; draw(); }, () => CPPUI.toast("s_storage", true));
+follow((next) => { settings = next; draw(); }, () => CPPUI.toast("s_storage", true));
 refresh();
 setInterval(refresh, 1500);

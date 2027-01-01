@@ -51,9 +51,9 @@ const PAGES = {
           <div id="float" data-mw-file-dropzone="true" style="position:fixed;right:0;bottom:0;width:300px"><h2>${T("messages", "Person 0")}</h2>${box}<div id="log" role="log">${this.msg("floating secret")}<div role="row">${pic("pic")}</div></div></div>`; },
     },
     instagram: {
-        msg: (t) => `<div class="x9f"><div class="xa1">${T("messages", t)}</div></div>`,
+        msg: (t) => `<div class="x9f" role="article"><div class="xa1">${T("messages", t)}</div></div>`,
         chat() { return `<div><a href="/explore/"><span data-control>Explore</span></a></div><div class="cols"><div class="left">${six((i) => `<div role="button" tabindex="0" class="r">${pic()}<div>${T("list", "Person " + i)}</div><div>${T("list", "secret preview " + i)}</div></div>`)}</div>
-          <div class="mid"><div>${pic()}${T("messages", "Person 0")}</div><div id="log" data-pagelet="IGDMessagesList">${this.msg("first")}${this.msg("second")}<div>${pic("pic")}</div></div>${box}</div></div>`; },
+          <div class="mid"><div>${pic()}${T("messages", "Person 0")}</div><div id="log" data-pagelet="IGDMessagesList"><a role="link" href="/someone/" data-control>View profile</a><span dir="auto"><span data-control>12/31/2026, 10:42</span></span>${this.msg("12/31/2026, 10:43")}${this.msg("View profile")}${T("messages", "12/31/2026")}${this.msg("first")}${this.msg("second")}<div>${pic("pic")}</div></div>${box}</div></div>`; },
         feed() { return `<main><p data-post>public post</p><img data-post class="pic" src="${PIC}"></main><div id="float" data-pagelet="IGDChatTabsRootContentOffMsys"><div data-pagelet="IGDInboxThreadListScrollableAreaPagelet"><div role="button">${pic()}${T("list", "Person 5")}</div></div><div id="log" data-pagelet="IGDMessagesList">${this.msg("floating secret")}</div>${box}</div>`; },
     },
     x: {

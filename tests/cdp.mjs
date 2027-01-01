@@ -6,17 +6,27 @@ import { join } from "node:path";
 
 const CANDIDATES = [
     process.env.CHROME_PATH,
+    // Chrome first, then other Chromium browsers.
     "C:/Program Files/Google/Chrome/Application/chrome.exe",
     "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable",
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/usr/bin/microsoft-edge", "/usr/bin/microsoft-edge-stable",
+    "C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe",
+    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+    "/usr/bin/brave-browser",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium",
 ].filter(Boolean);
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function launch({ args = [] } = {}) {
     const bin = CANDIDATES.find((p) => existsSync(p));
-    if (!bin) throw new Error("Chrome not found. Set CHROME_PATH.");
+    if (!bin) throw new Error("No Chrome, Edge, Brave or Chromium found. Set CHROME_PATH.");
     const profile = mkdtempSync(join(tmpdir(), "wpp-test-"));
     const proc = spawn(bin, [
         "--headless=new", "--remote-debugging-pipe", "--enable-unsafe-extension-debugging",

@@ -1,0 +1,17 @@
+{
+  "name": {
+    "message": "Chat Privacy Pro"
+  },
+  "description": {
+    "message": "ওয়েবে Messenger, Instagram, X ও Telegram-এর চ্যাট ঝাপসা করে রাখুন। এদের কারও সঙ্গে সম্পর্কিত নয়।"
+  },
+  "sc_toggle": {
+    "message": "মাস্কিং চালু বা বন্ধ করুন"
+  },
+  "sc_present": {
+    "message": "প্রেজেন্টেশন মোড চালু বা বন্ধ করুন"
+  },
+  "sc_cover": {
+    "message": "এখনই পুরো পেজ ঢাকুন বা খুলুন"
+  }
+}
