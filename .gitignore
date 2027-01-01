@@ -1,0 +1,17 @@
+# Packaged builds
+*.zip
+*.crx
+*.pem
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Test output
+tests/shots/

@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"><title>(3) Ann Secret messaged you</title>
+<!-- Made-up content. Telegram markers follow its public scripts (2027-01-01).
+     Messenger, Instagram and X are guesses on purpose: random classes, few roles. -->
+<style>
+body { margin: 0; font: 14px sans-serif; } .cols { display: flex; height: 760px; } .left { width: 360px; } .mid { flex: 1; }
+img, svg.av { width: 40px; height: 40px; } .pic { width: 120px; height: 80px; } h3, p { margin: 0; } .r { display: block; height: 76px; overflow: hidden; color: inherit; } [data-private] { color: #f00; }
+#auth-pages, .hide { display: none; }
+</style>
+<script>
+// Samples every frame, before it is painted, for private items without a mask.
+window.leaks = []; window.frames_ = 0; window.expectMasked = () => true;
+const contents = (e) => getComputedStyle(e).display === "contents";
+window.masked = (el) => {
+    while (contents(el) && el.parentElement) el = el.parentElement;   // its own filter does nothing
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement || n.getRootNode().host) {
+        const s = getComputedStyle(n);
+        if (/blur|brightness\(0\)/.test(s.filter) || s.visibility === "hidden") return true;
+    }
+    return false;
+};
+window.deep = (sel, from = document) => [...from.querySelectorAll(sel), ...[...from.querySelectorAll("*")].flatMap((e) => (window.hiddenRoots?.get(e) || e.shadowRoot ? deep(sel, window.hiddenRoots?.get(e) || e.shadowRoot) : []))];
+window.hiddenRoots = new WeakMap();
+window.shownItems = () => deep("[data-private]").filter((e) => (contents(e) ? e.parentElement : e).checkVisibility() && !masked(e)).map((e) => e.dataset.private + ":" + (e.textContent || e.tagName).slice(0, 20));
+(function sample() {
+    window.frames_++;
+    if (window.expectMasked()) leaks.push(...shownItems());
+    requestAnimationFrame(sample);
+})();
+</script>
+</head>
+<body>
+<div id="mount"></div>
+<script>
+const PIC = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Crect width='80' height='80' fill='red'/%3E%3C/svg%3E";
+const pic = (c = "") => `<img class="${c}" data-private="media" src="${PIC}">`;
+const svgPic = `<svg class="av"><image data-private="media" width="40" height="40" href="${PIC}"/></svg>`;
+const six = (fn) => Array.from({ length: 6 }, (_, i) => fn(i)).join("");
+const box = '<div contenteditable="true" role="textbox" data-private="typing"><p>secret draft</p></div><input type="text" value="secret search" data-private="typing">';
+const T = (k, s, tag = "span") => `<${tag} data-private="${k}">${s}</${tag}>`;
+const PAGES = {
+    messenger: {
+        msg: (t) => `<div data-pagelet="MWMessageRow"><div class="x1n2"><div>${T("messages", t + " <b>bold</b> tail")}${T("messages", "10:42")}</div></div></div>`,
+        chat() { return `<div role="banner"><a href="/"><span data-control>Home</span></a><i data-visualcompletion="css-img" data-control style="background-image:url(${PIC});width:20px;height:20px;display:inline-block"></i></div>
+          <div class="cols"><div class="left" role="navigation"><div role="grid">${six((i) => `<div role="row"><a class="r" href="/messages/t/${i}/">${svgPic}${T("list", "Person " + i)}${T("list", "secret preview " + i)}</a></div>`)}</div></div>
+          <div class="mid" role="main"><div>${pic()}${T("messages", "Person 0", "h2")}</div><div data-wall style="background-image:url(${PIC})"><div id="log" role="log"><div data-scope="date_break"><span data-control>11/20/26, 9:41 PM</span></div>${this.msg("first")}${this.msg("second")}<div role="row">${pic("pic")}</div><div class="pic" data-private="media" style="background-image:url(${PIC})"></div></div></div>${box}</div></div>`; },
+        feed() { return `<div role="main"><p data-post>public post</p><img data-post class="pic" src="${PIC}"></div><div role="grid" aria-label="stories tray"><div role="row"><img data-post class="pic" src="${PIC}"><span data-post>Public Story</span></div></div>
+          <div role="dialog"><div role="grid"><div role="row">${svgPic}${T("list", "Person in the dropdown")}</div></div></div>
+          <div id="float" data-mw-file-dropzone="true" style="position:fixed;right:0;bottom:0;width:300px"><h2>${T("messages", "Person 0")}</h2>${box}<div id="log" role="log">${this.msg("floating secret")}<div role="row">${pic("pic")}</div></div></div>`; },
+    },
+    instagram: {
+        msg: (t) => `<div class="x9f"><div class="xa1">${T("messages", t)}</div></div>`,
+        chat() { return `<div><a href="/explore/"><span data-control>Explore</span></a></div><div class="cols"><div class="left">${six((i) => `<div role="button" tabindex="0" class="r">${pic()}<div>${T("list", "Person " + i)}</div><div>${T("list", "secret preview " + i)}</div></div>`)}</div>
+          <div class="mid"><div>${pic()}${T("messages", "Person 0")}</div><div id="log" data-pagelet="IGDMessagesList">${this.msg("first")}${this.msg("second")}<div>${pic("pic")}</div></div>${box}</div></div>`; },
+        feed() { return `<main><p data-post>public post</p><img data-post class="pic" src="${PIC}"></main><div id="float" data-pagelet="IGDChatTabsRootContentOffMsys"><div data-pagelet="IGDInboxThreadListScrollableAreaPagelet"><div role="button">${pic()}${T("list", "Person 5")}</div></div><div id="log" data-pagelet="IGDMessagesList">${this.msg("floating secret")}</div>${box}</div>`; },
+    },
+    x: {
+        msg: (t) => `<li><div><div>${T("messages", t)}</div>${T("messages", "4m")}</div></li>`,
+        chat() { return `<nav><a href="/home"><span data-control>Home</span></a></nav><div class="cols"><div class="left">${six((i) => `<a class="r" href="/i/chat/${i}-9">${pic()}${T("list", "Person " + i)} ${T("list", "secret preview " + i)}</a>`)}</div>
+          <div class="mid"><header>${pic()}${T("messages", "Person 0")}</header><ul id="log">${this.msg("first")}${this.msg("second")}<li>${pic("pic")}</li></ul>${box.replace("<input", "<textarea data-private='typing'>secret</textarea><input")}</div></div>`; },
+        feed() { return `<main><p data-post>public post</p><img data-post class="pic" src="${PIC}"></main><div id="float"><a href="/i/chat/5-9">${pic()}${T("list", "Person 5")}</a></div><div id="log"></div>`; },
+    },
+    telegram: {
+        msg: (t) => `<div class="bubble"><div class="bubble-content-wrapper"><div class="bubble-content"><div class="name">${T("messages", "Ann")}</div><div class="message"><span class="_Root_x1"><span class="_Content_x1" style="display:contents" data-private="messages">${t}</span></span><span class="time"><span data-control>10:42</span></span></div></div></div></div>`,
+        chat() { return `<div class="whole page-chats"><div class="cols"><div class="left" id="column-left">${six((i) => `<a class="row chatlist-chat r"><canvas class="avatar-photo" width="40" height="40" data-private="media"></canvas><span class="row-title">${T("list", "Person " + i)}</span><span class="row-subtitle">${T("list", "secret preview " + i)}</span></a>`)}</div>
+          <div class="mid" id="column-center"><canvas class="chat-background-item" width="10" height="10"></canvas><div class="topbar chat-info">${T("messages", "Person 0")}</div><div id="log" class="bubbles-inner">${this.msg("first")}${this.msg("second")}<div class="bubble">${pic("pic media-photo")}</div></div>
+          <div class="btn-menu"><div class="btn-menu-item"><span data-control>Archive</span></div></div>${box}</div></div></div>`; },
+        login: () => `<main id="auth-pages" style="display:block"><h1 data-control>Log in to Telegram</h1><canvas data-control width="200" height="200"></canvas></main><div class="whole page-chats hide"><div id="column-left"></div></div>`,
+    },
+    telegramA: {
+        msg: (t) => `<div class="Message message-list-item"><div class="message-content"><div class="message-title">${T("messages", "Ann")}</div><div class="text-content">${T("messages", t)}</div></div></div>`,
+        chat() { return `<div id="Main"><div class="cols"><div class="left" id="LeftColumn"><div class="TabList"><div><span data-control>Work</span> <span data-control>12</span></div></div>${six((i) => `<div class="ListItem Chat chat-item-clickable r"><div class="Avatar">${pic()}</div><h3 class="fullName">${T("list", "Person " + i)}</h3><p class="last-message">${T("list", "secret preview " + i)}</p></div>`)}<div class="ListItem chat-item-archive"><h3 class="fullName" data-control>Archived Chats</h3><div class="status">${T("list", "Ann, Bob")}</div></div></div>
+          <div class="mid" id="MiddleColumn"><div class="MiddleHeader">${T("messages", "Person 0")}</div><div id="log" class="MessageList"><div class="sticky-date"><span class="sticky-date-text" data-control>August 26, 2025</span></div>${this.msg("first")}${this.msg("second")}<div class="Message">${pic("pic")}</div></div><div class="MenuItem"><span data-control>Archive</span></div>${box}</div></div></div>`; },
+        login: () => `<div id="auth-qr-form"><h1 data-control>Log in</h1><canvas data-control width="200" height="200"></canvas></div>`,
+    },
+};
+const host = location.hostname, params = new URLSearchParams(location.search);
+const site = /facebook|messenger/.test(host) ? "messenger" : /instagram/.test(host) ? "instagram" : /x\.com$/.test(host) ? "x" : location.pathname.startsWith("/a") ? "telegramA" : "telegram";
+const P = PAGES[site], isChatUrl = () => /^\/(messages|direct|i\/chat|k|a)/.test(location.pathname);
+const mount = document.getElementById("mount");
+window.draw = () => { mount.innerHTML = params.get("page") === "login" ? P.login() : isChatUrl() ? P.chat() : P.feed(); };
+window.say = (t) => document.getElementById("log").insertAdjacentHTML("beforeend", P.msg(t));
+// Single page navigation, like the real sites: address first, content later.
+window.go = (path, late = 0) => { history.pushState(null, "", path); if (late) setTimeout(draw, late); else draw(); };
+// Like X on 2027-01-01: the chat lives in a shadow root made after its host is on the page.
+window.shadowChat = (mode = "open", detached = false) => {
+    mount.innerHTML = "";
+    const h = document.createElement("div");
+    if (!detached) mount.append(h);
+    const s = window.sroot = h.attachShadow({ mode }); hiddenRoots.set(h, s);
+    const page = new CSSStyleSheet(); page.replaceSync("[data-private]{color:red} img{width:40px;height:40px}"); s.adoptedStyleSheets = [page];
+    const fill = () => { s.innerHTML = '<div data-testid="dm-container"><div data-testid="dm-inbox-panel">' + six((i) => '<div role="listitem" style="height:60px">' + pic() + T("list", "Person " + i) + T("list", " secret preview " + i) + "</div>") + '</div><div data-testid="dm-conversation-panel"><ul id="slog">' + P.msg("first") + "</ul>" + box + "</div></div>"; };
+    if (detached) { fill(); setTimeout(() => mount.append(h), 60); } else setTimeout(fill, 60);
+};
+if (params.get("page") === "shadow") setTimeout(shadowChat, 120); else if (params.get("page") === "slow") setTimeout(draw, 500); else draw();
+</script>
+</body>
+</html>
