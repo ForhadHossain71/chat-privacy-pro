@@ -59,7 +59,6 @@ On a chat page all text and media is masked, except icons, times and the site's 
 - Blur hides text from eyes, not from software. Masked text cannot be selected or copied, but "Find in page" and screen readers can still reach it.
 - Calls in a separate window are not covered.
 - A page could notice the extension, and a page that works against it on purpose could get round it. It is made for people looking at your screen.
-- X chats have only been tested with made-up pages so far, not with real conversations. Check yours before sharing your screen.
 - After you remove or turn off the extension, open chat tabs become readable within about 10 seconds. Turn it on again and reload those tabs to mask them.
 
 ## Browsers
